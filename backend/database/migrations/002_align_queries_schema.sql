@@ -1,3 +1,4 @@
+-- Add routing metadata and permit the HOD reassignment status used by the API.
 -- Keeps a new or restored Supabase database aligned with fields already used
 -- by the API. All added columns are nullable so existing queries remain valid.
 alter table queries

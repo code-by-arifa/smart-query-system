@@ -1,4 +1,4 @@
--- Atomically escalate stale pending queries and create their audit records.
+-- Database function: atomically escalate stale pending queries and add audit records.
 -- Row locks with SKIP LOCKED make concurrent API instances safe: each query
 -- can be claimed and transitioned by at most one invocation.
 create or replace function public.escalate_stale_queries()

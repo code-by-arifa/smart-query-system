@@ -1,4 +1,5 @@
 """Protected role-aware API used by all dashboard views."""
+# These handlers implement query workflows, authorization checks and dashboard data.
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from typing import Literal
@@ -90,6 +91,7 @@ except ImportError:  # pragma: no cover
 from .security import current_user
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
+# Convert stored UTC timestamps to the university's local calendar date for reports.
 LOCAL_TZ = ZoneInfo("Asia/Karachi")
 
 def local_date(value):
@@ -129,15 +131,18 @@ FIXED_ROLE_DEPARTMENTS = {
 DEPARTMENT_STAFF_DEPARTMENTS = {"Finance", "Exam", "Registrar", "IT Support"}
 
 def db():
+    # Import lazily to avoid a circular import while main.py registers this router.
     from .main import supabase
     return supabase
 
 def user_from_claims(claims=Depends(current_user)):
+    # Resolve the token subject to an active database user on each protected request.
     result = db().table("users").select("*").eq("user_id", claims["sub"]).execute()
     if not result.data or not result.data[0].get("is_active", True): raise HTTPException(401, "User is not active")
     return result.data[0]
 
 def allow(*roles):
+    # Dependency factory for endpoints restricted to specific staff roles.
     def check(user=Depends(user_from_claims)):
         if user["role"] not in roles: raise HTTPException(403, "Permission denied")
         return user
@@ -185,6 +190,7 @@ def user_values(payload: UserInput):
     return values
 
 def can_view(row, user):
+    # Central query visibility policy shared by list and detail endpoints.
     if user["role"] == "Admin":
         return True
     # HODs need to retain visibility after routing a query to a department.
@@ -200,6 +206,7 @@ def profile(user=Depends(user_from_claims)): return user
 
 @router.get("/queries")
 def queries(status: str | None = None, search: str | None = None, user=Depends(user_from_claims)):
+    # Apply visibility first, then optional status and text filters.
     rows = [q for q in db().table("queries").select("*").order("created_at", desc=True).execute().data if can_view(q, user)]
     if status: rows = [q for q in rows if q["status"] == status]
     if search:
@@ -217,6 +224,7 @@ def query_detail(query_id: str, user=Depends(user_from_claims)):
 
 @router.patch("/queries/{query_id}/status")
 def change_status(query_id: str, payload: StatusChange, user=Depends(user_from_claims)):
+    # Update status and audit the action after checking query visibility.
     row = one(query_id)
     if not can_view(row, user): raise HTTPException(403, "Query is outside your scope")
     update = {"status": payload.status, "updated_at": datetime.now(timezone.utc).isoformat()}
@@ -262,6 +270,7 @@ def return_to_staff(query_id: str, user=Depends(allow("Admin", "HOD"))):
 
 @router.get("/dashboard/stats")
 def stats(user=Depends(user_from_claims)):
+    # Produce the dashboard counters from the signed-in user's visible queries.
     rows = [q for q in db().table("queries").select("*").execute().data if can_view(q, user)]
     today = datetime.now(LOCAL_TZ).date()
     return {
@@ -275,6 +284,7 @@ def stats(user=Depends(user_from_claims)):
 
 @router.get("/analytics")
 def analytics(_user=Depends(allow("Admin", "HOD"))):
+    # Aggregate all queries by category and status for authorized analytics viewers.
     if not _user:
         raise HTTPException(401, "User is not active")
     categories, statuses = {}, {}
@@ -360,6 +370,7 @@ def list_departments(user=Depends(user_from_claims)):
 
 @router.get("/reports/daily")
 def daily_report(user=Depends(allow("Admin", "HOD"))):
+    # Build a downloadable PDF containing queries created during today's local date.
     today = datetime.now(LOCAL_TZ).date()
     rows = [q for q in db().table("queries").select("*").execute().data
             if local_date(q.get("created_at")) == today]
@@ -388,6 +399,7 @@ def daily_report(user=Depends(allow("Admin", "HOD"))):
 
 @router.post("/queries/{query_id}/reassign")
 def reassign_by_hod(query_id: str, payload: ReassignInput, user=Depends(allow("HOD"))):
+    # HOD forwards a query to a department or Admin and records the reason/comment.
     row = one(query_id)
     if not can_view(row, user):
         raise HTTPException(403, "Query is outside your scope")

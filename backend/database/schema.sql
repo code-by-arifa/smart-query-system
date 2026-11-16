@@ -1,3 +1,4 @@
+-- Initial schema for departments, staff accounts, queries and their audit histories.
 -- Departments
 create table departments (
   dept_id uuid primary key default gen_random_uuid(),

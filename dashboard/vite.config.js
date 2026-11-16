@@ -1,4 +1,5 @@
-   import { defineConfig } from 'vite'
+// Vite runs the React app and Tailwind plugin during local development and builds.
+import { defineConfig } from 'vite'
    import react from '@vitejs/plugin-react'
    import tailwindcss from '@tailwindcss/vite'
 

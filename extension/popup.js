@@ -1,6 +1,8 @@
+// The extension currently reads pending queries from the deployed API.
 const API = "https://smart-query-system.onrender.com";
 const DASHBOARD_URL = "https://smart-query-dashboard.onrender.com";
 
+// Fetch the signed-in staff member's pending work and render it in the popup.
 function loadQueries() {
   const list = document.getElementById("query-list");
   const count = document.getElementById("query-count");

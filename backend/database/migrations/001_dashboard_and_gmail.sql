@@ -1,3 +1,4 @@
+-- Extend the initial schema with dashboard fields, Gmail IDs, attachment storage and indexes.
 -- Run this once in the Supabase SQL editor before starting the upgraded API.
 alter table users add column if not exists is_active boolean not null default true;
 

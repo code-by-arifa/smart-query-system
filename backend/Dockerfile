@@ -1,3 +1,4 @@
+# Build the backend container and expose the FastAPI service on port 8000.
 FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .

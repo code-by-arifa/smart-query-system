@@ -1,3 +1,4 @@
+// Google Identity Services provides the sign-in credential sent to the backend.
 import { useEffect } from "react";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "368173087140-jq3rnv8nkbmtl4841961e3m7b0dde4s6.apps.googleusercontent.com";
@@ -17,6 +18,7 @@ export default function Login({ onLogin }) {
   }, []);
 
   async function handleCredential(response) {
+    // The backend verifies Google's token, checks the staff allowlist and issues a session JWT.
     const res = await fetch(`${API}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

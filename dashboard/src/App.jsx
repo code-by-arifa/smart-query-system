@@ -1,7 +1,9 @@
+// The dashboard UI is split into small components; each screen calls the API through api.js.
 import { useEffect, useState } from "react";
 import Login from "./Login";
 import { request, API } from "./api";
 
+// Navigation is selected from the signed-in user's role.
 const menus = {
   Admin: ["Dashboard", "Users", "Escalated To HOD", "Escalated To Me", "Reassigned", "Analytics"],
   HOD: ["Dashboard", "Analytics"],
@@ -11,6 +13,7 @@ const menus = {
 
 const badge = (s) => `badge ${s.toLowerCase().replaceAll(" ", "-")}`;
 
+// Show summary metrics; department staff also see reassigned query counts.
 function Cards({ stats, role }) {
   const isDeptRole = role === "Department" || role === "Instructor";
   const labels = isDeptRole
@@ -33,6 +36,7 @@ function Cards({ stats, role }) {
   );
 }
 
+// Admins can enter a query manually to simulate a message arriving by email.
 function NewQueryForm({ onCreated }) {
   const [form, setForm] = useState({ student_email: "", subject: "", query_text: "" });
   const [error, setError] = useState("");
@@ -85,6 +89,7 @@ function NewQueryForm({ onCreated }) {
   );
 }
 
+// Reusable query list with role-aware department labels and available actions.
 function QueryTable({ queries, deptNames, open, escalate, viewerRole }) {
   return (
     <section className="panel">
@@ -130,6 +135,7 @@ function QueryTable({ queries, deptNames, open, escalate, viewerRole }) {
   );
 }
 
+// Detailed query view: AI reply drafting, sending, escalation and role-specific routing.
 function Detail({ query, back, reload, user, departments, deptNames }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -336,6 +342,7 @@ const forwardQuery = async () => {
     </main>
   );
 }
+// Small shared button used in the user-management action menu.
 function DropdownButton({ children, onClick, danger }) {
   const [hover, setHover] = useState(false);
   return (
@@ -360,6 +367,7 @@ function DropdownButton({ children, onClick, danger }) {
   );
 }
 
+// Admin user management. The server also validates these role/department rules.
 function Users({ departments, deptNameById }) {
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState({ name: "", email: "", role: "Instructor", dept_id: "" });
@@ -556,6 +564,7 @@ function Users({ departments, deptNameById }) {
 
 const CHART_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed", "#0891b2"];
 
+// Build a donut chart from category counts using CSS conic-gradient.
 function DonutChart({ data }) {
   const entries = Object.entries(data);
   const total = entries.reduce((sum, [, v]) => sum + v, 0) || 1;
@@ -619,6 +628,7 @@ function DonutChart({ data }) {
   );
 }
 
+// Fetch and display category, status and department workload summaries.
 function Analytics() {
   const [data, setData] = useState(null);
   const [workload, setWorkload] = useState(null);
@@ -673,6 +683,7 @@ function Analytics() {
     </div>
   );
 }
+// Root component owns login state, current page, dashboard data and API loading.
 export default function App() {
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -718,6 +729,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [bulkMessage]);
 
+  // Load metrics plus the query list appropriate to the selected navigation section.
   const load = async (section = active) => {
     try {
       const s = await request("/api/dashboard/stats");

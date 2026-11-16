@@ -1,3 +1,4 @@
+# Build static frontend assets with Node, then serve them using Nginx.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./

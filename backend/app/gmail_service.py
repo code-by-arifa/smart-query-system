@@ -12,10 +12,12 @@ except ImportError:  # pragma: no cover - optional dependency may be absent at i
     Credentials = None
     build = None
 
+# OAuth permissions needed to read/mark incoming messages and send replies.
 GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"]
 
 
 def gmail_client():
+    # Build a Gmail API client from the OAuth token stored in the backend environment.
     token_json = os.getenv("GMAIL_TOKEN_JSON")
     if not token_json:
         raise RuntimeError("GMAIL_TOKEN_JSON has not been configured")
@@ -28,10 +30,12 @@ def gmail_client():
 
 
 def _header(headers, name):
+    # Gmail returns headers as a list; find a requested header without case sensitivity.
     return next((item["value"] for item in headers if item["name"].lower() == name.lower()), "")
 
 
 def _plain_text(payload):
+    # Gmail bodies may be nested MIME parts, so search recursively for plain text.
     if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
         return base64.urlsafe_b64decode(payload["body"]["data"] + "===").decode("utf-8", "replace")
     for part in payload.get("parts", []):
@@ -44,6 +48,7 @@ def _plain_text(payload):
 BLOCKED_SENDERS = {"noreply-accounts@google.com"}
 
 def unread_messages():
+    # Yield normalized query records from unread messages, skipping blocked senders.
     service = gmail_client()
     items = service.users().messages().list(userId="me", q="is:unread -label:SENT", maxResults=25).execute().get("messages", [])
     for item in items:
@@ -63,10 +68,12 @@ def unread_messages():
 
 
 def mark_read(message_id):
+    # Remove Gmail's UNREAD label once a message has been handled.
     gmail_client().users().messages().modify(userId="me", id=message_id, body={"removeLabelIds": ["UNREAD"]}).execute()
 
 
 def send_reply(to_email, subject, body, thread_id=None):
+    # Encode a standards-compliant email and optionally keep it in the original thread.
     message = EmailMessage()
     message["To"] = to_email
     message["Subject"] = subject if subject.lower().startswith("re:") else f"Re: {subject}"

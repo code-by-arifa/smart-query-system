@@ -1,3 +1,4 @@
+# One-time helper: authorize Gmail locally and print a token for backend configuration.
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 SCOPES = [
