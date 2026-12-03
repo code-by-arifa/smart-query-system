@@ -96,15 +96,22 @@ LOCAL_TZ = ZoneInfo("Asia/Karachi")
 
 def local_date(value):
     """Supabase stores UTC; return the calendar date in Pakistan time."""
+    # A missing timestamp has no calendar date to compare in reports.
     if not value:
         return None
+    # Accept both the ISO UTC suffix (Z) and explicit timezone offsets.
     moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    # Older records may have no timezone; interpret those timestamps as UTC.
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
+    # Convert to Pakistan time before extracting the date, so events near
+    # midnight are assigned to the correct local reporting day.
     return moment.astimezone(LOCAL_TZ).date()
 
 def pdf_safe(text):
     """The built-in PDF fonts are Latin-1 only; replace other characters with '?'."""
+    # Built-in PDF fonts support Latin-1 only. Replace unsupported characters
+    # so international text cannot cause PDF generation to fail.
     return str(text or "").encode("latin-1", "replace").decode("latin-1")
 
 class Assignment(BaseModel): user_id: str
@@ -163,6 +170,8 @@ def one_user(user_id):
 
 def user_values(payload: UserInput):
     """Return validated staff data with the role's correct department set."""
+    # Copy the validated request into a dictionary before enforcing the
+    # application's role-to-department rules on the server.
     values = payload.model_dump()
     required_department = FIXED_ROLE_DEPARTMENTS.get(values["role"])
 
@@ -191,13 +200,16 @@ def user_values(payload: UserInput):
 
 def can_view(row, user):
     # Central query visibility policy shared by list and detail endpoints.
+    # Admin has global visibility across all departments and query states.
     if user["role"] == "Admin":
         return True
     # HODs need to retain visibility after routing a query to a department.
     if user["role"] == "HOD" and row.get("status") == "Reassigned by HOD":
         return True
+    # Escalated work is visible to the role it was sent to.
     if row.get("status") == "Escalated" and row.get("escalated_to_role") == user["role"]:
         return True
+    # Department staff and instructors can only see work assigned to their department.
     if user["role"] in ("Department", "Instructor"):
         return row.get("dept_id") == user.get("dept_id")
     return False
@@ -207,6 +219,7 @@ def profile(user=Depends(user_from_claims)): return user
 @router.get("/queries")
 def queries(status: str | None = None, search: str | None = None, user=Depends(user_from_claims)):
     # Apply visibility first, then optional status and text filters.
+    # Apply access control before searching so filters never reveal out-of-scope rows.
     rows = [q for q in db().table("queries").select("*").order("created_at", desc=True).execute().data if can_view(q, user)]
     if status: rows = [q for q in rows if q["status"] == status]
     if search:
@@ -217,6 +230,7 @@ def queries(status: str | None = None, search: str | None = None, user=Depends(u
 def query_detail(query_id: str, user=Depends(user_from_claims)):
     row = one(query_id)
     if not can_view(row, user): raise HTTPException(403, "Query is outside your scope")
+    # Fetch the related records needed to display the query's full history.
     row["attachments"] = db().table("query_attachments").select("*").eq("query_id", query_id).execute().data
     row["classification_history"] = db().table("ai_classification_log").select("*").eq("query_id", query_id).execute().data
     row["reply_history"] = db().table("reply_history").select("*").eq("query_id", query_id).execute().data
@@ -228,6 +242,7 @@ def change_status(query_id: str, payload: StatusChange, user=Depends(user_from_c
     row = one(query_id)
     if not can_view(row, user): raise HTTPException(403, "Query is outside your scope")
     update = {"status": payload.status, "updated_at": datetime.now(timezone.utc).isoformat()}
+    # Keep a dedicated resolution timestamp for reports and resolved-today counts.
     if payload.status == "Resolved": update["resolved_at"] = datetime.now(timezone.utc).isoformat()
     db().table("queries").update(update).eq("query_id", query_id).execute(); log(user["user_id"], f"Set {query_id} to {payload.status}")
     return one(query_id)
@@ -235,7 +250,9 @@ def change_status(query_id: str, payload: StatusChange, user=Depends(user_from_c
 @router.post("/queries/{query_id}/assign")
 def assign(query_id: str, payload: Assignment, user=Depends(allow("Admin", "HOD", "Department"))):
     row = one(query_id)
+    # A department operator cannot assign a query from another department.
     if user["role"] == "Department" and row.get("dept_id") != user.get("dept_id"): raise HTTPException(403, "Outside your department")
+    # Confirm the chosen staff account belongs to the query's department.
     staff = db().table("users").select("*").eq("user_id", payload.user_id).execute()
     if not staff.data or staff.data[0].get("dept_id") != row.get("dept_id"): raise HTTPException(400, "Assignee must be in this department")
     db().table("queries").update({"assigned_to":payload.user_id, "status":"In Progress", "updated_at":datetime.now(timezone.utc).isoformat()}).eq("query_id", query_id).execute(); log(user["user_id"], f"Assigned {query_id}")
@@ -246,6 +263,7 @@ def escalate(query_id: str, escalated_to_role: str = "HOD", user=Depends(user_fr
     if escalated_to_role not in ("HOD", "Admin"):
         raise HTTPException(400, "Invalid escalation target")
     row = one(query_id)
+    # Check query visibility before allowing the user to change its routing.
     if not can_view(row, user):
         raise HTTPException(403, "Query is outside your scope")
     db().table("queries").update({
@@ -253,6 +271,7 @@ def escalate(query_id: str, escalated_to_role: str = "HOD", user=Depends(user_fr
         "escalated_to_role": escalated_to_role,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }).eq("query_id", query_id).execute()
+    # Store an audit entry separately from the query's current status.
     db().table("escalation_record").insert({
         "query_id": query_id,
         "reason": f"Escalated by staff to {escalated_to_role}",
@@ -271,6 +290,8 @@ def return_to_staff(query_id: str, user=Depends(allow("Admin", "HOD"))):
 @router.get("/dashboard/stats")
 def stats(user=Depends(user_from_claims)):
     # Produce the dashboard counters from the signed-in user's visible queries.
+    # Reuse this filtered collection for every statistic to keep the counts
+    # consistent with the user's query-list permissions.
     rows = [q for q in db().table("queries").select("*").execute().data if can_view(q, user)]
     today = datetime.now(LOCAL_TZ).date()
     return {
@@ -288,6 +309,10 @@ def analytics(_user=Depends(allow("Admin", "HOD"))):
     if not _user:
         raise HTTPException(401, "User is not active")
     categories, statuses = {}, {}
+    # Build frequency tables for query category and status; uncategorized
+    # queries are grouped under the label "Unclassified".
+        # Show only HOD-reassigned queries that are visible to the current user.
+        # Optionally narrow visible escalations to the role receiving them.
     for q in db().table("queries").select("*").execute().data:
         categories[q.get("category") or "Unclassified"] = categories.get(q.get("category") or "Unclassified", 0) + 1; statuses[q["status"]] = statuses.get(q["status"], 0) + 1
     return {"by_category":categories, "by_status":statuses}
@@ -375,6 +400,7 @@ def daily_report(user=Depends(allow("Admin", "HOD"))):
     rows = [q for q in db().table("queries").select("*").execute().data
             if local_date(q.get("created_at")) == today]
 
+        # Generate the PDF in memory instead of writing a temporary file.
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
@@ -382,12 +408,14 @@ def daily_report(user=Depends(allow("Admin", "HOD"))):
     pdf.set_font("Helvetica", "", 10)
     pdf.ln(4)
     for q in rows:
+        # Use a compact summary line and sanitize it for the PDF's font encoding.
         line = (f"{(q.get('subject') or '')[:50]} | {q.get('student_email') or ''} | "
                 f"{q.get('category') or 'N/A'} | {q.get('status')}")
         pdf.multi_cell(0, 7, pdf_safe(line), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
     pdf.cell(0, 10, f"Total queries today: {len(rows)}", new_x="LMARGIN", new_y="NEXT")
 
+    # Wrap the generated PDF bytes in a stream for the HTTP file response.
     buf = io.BytesIO(bytes(pdf.output()))
     buf.seek(0)
     return StreamingResponse(
@@ -405,10 +433,14 @@ def reassign_by_hod(query_id: str, payload: ReassignInput, user=Depends(allow("H
         raise HTTPException(403, "Query is outside your scope")
     if not payload.comment.strip():
         raise HTTPException(400, "A comment is required")
+    # ADMIN is a special destination; any other target must match a real
+    # department ID before it can be saved on the query.
     if payload.target != "ADMIN":
         valid = {d["dept_id"] for d in db().table("departments").select("dept_id").execute().data}
         if payload.target not in valid:
             raise HTTPException(400, "Unknown department")
+    # Mark the new workflow state, clear any escalation recipient, and store
+    # the HOD's comment alongside the chosen destination.
     update = {
         "status": "Reassigned by HOD",
         "escalated_to_role": None,

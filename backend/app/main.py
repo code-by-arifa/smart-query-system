@@ -61,7 +61,7 @@ def classify_query(subject: str, body: str) -> dict:
     {{"category": "...", "confidence": 0.0}}
     """
     response = gemini_client.models.generate_content(
-        model="gemini-flash-lite-latest",
+        model="gemini-3.8-flash",
         contents=prompt
     )
     text = response.text.strip()
@@ -90,7 +90,7 @@ def generate_reply_draft(subject: str, body: str, category: str) -> str:
     Write only the reply body text, no subject line, no placeholders like [Name].
     """
     response = gemini_client.models.generate_content(
-        model="gemini-flash-lite-latest",
+        model="gemini-3.8-flash",
         contents=prompt
     )
     return response.text.strip()
