@@ -45,7 +45,7 @@ def _plain_text(payload):
     return ""
 
 
-BLOCKED_SENDERS = {"noreply-accounts@google.com"}
+BLOCKED_SENDERS = {"noreply-accounts@google.com", "googleplay-noreply@google.com", "no-reply@accounts.google.com"}
 
 def unread_messages():
     # Yield normalized query records from unread messages, skipping blocked senders.
