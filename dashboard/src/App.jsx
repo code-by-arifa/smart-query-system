@@ -107,6 +107,11 @@ function QueryTable({ queries, deptNames, open, escalate, viewerRole }) {
             </tr>
           </thead>
           <tbody>
+            {queries.length === 0 && (
+             <tr>
+                <td colSpan={6}>No queries available.</td>
+             </tr>
+            )}
             {queries.slice(0, 10).map((q) => (
               <tr key={q.query_id}>
                 <td>{q.subject}</td>
