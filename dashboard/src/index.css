@@ -23,7 +23,7 @@ body {
 aside {
   width: 250px;
   padding: 26px 16px;
-  background: linear-gradient(#06275c, #03183d);
+  background: linear-gradient(#17065c, #03183d);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -50,7 +50,7 @@ aside {
 
 .nav:hover,
 .nav.active {
-  background: #0761dd;
+  background: #0707dd;
 }
 
 .logout {
@@ -191,7 +191,7 @@ header input {
 
 .resolved,
 .low {
-  color: #078b3a;
+  color: #2c078b;
 }
 
 .escalated,
