@@ -12,7 +12,7 @@
 }
 
 body {
-  margin: 0;
+  background: lightblue;
 }
 
 .app-shell {
@@ -23,7 +23,7 @@ body {
 aside {
   width: 250px;
   padding: 26px 16px;
-  background: linear-gradient(#17065c, #03183d);
+  background: linear-gradient(#17065c, #19033d);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -50,7 +50,7 @@ aside {
 
 .nav:hover,
 .nav.active {
-  background: #0707dd;
+  background: teal;
 }
 
 .logout {
@@ -76,7 +76,7 @@ h2 {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: 36px;
 }
 
 h2 {
@@ -119,6 +119,8 @@ header input {
 
 .metric {
   padding: 22px;
+  border-radius: 30px;
+  background: lightyellow;
 }
 
 .metric span {
@@ -224,7 +226,7 @@ td {
   padding: 14px 12px;
   text-align: left;
   border-bottom: 1px solid #e9eef7;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 .actions button,
@@ -309,7 +311,7 @@ textarea {
 }
 
 .primary {
-  background: #0c5ce8;
+  background: green;
 }
 
 .success {
@@ -333,7 +335,7 @@ textarea {
   grid-template-columns: 1fr 1.2fr;
   align-items: center;
   padding: 8%;
-  background: #f8fbff;
+  background: lightpink;
 }
 
 .login-brand h1 {
