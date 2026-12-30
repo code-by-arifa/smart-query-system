@@ -870,7 +870,9 @@ export default function App() {
                     Download Daily Report (PDF)
                   </button>
                 )}
-                {user.role === "Admin" && <NewQueryForm onCreated={load} />}
+                {user.role === "Admin" && import.meta.env.VITE_MANUAL_QUERY_ENABLED === "true" && (
+                  <NewQueryForm onCreated={load} />
+                )}
               </>
             )}
             <QueryTable

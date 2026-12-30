@@ -17,6 +17,8 @@ from .gmail_service import unread_messages, mark_read, send_reply
 # Load local .env values; Render supplies the same settings through its environment.
 load_dotenv()
 
+MANUAL_QUERY_ENABLED = os.getenv("MANUAL_QUERY_ENABLED", "false").lower() == "true"
+
 app = FastAPI(title="Smart Query Routing API")
 app.include_router(workflow_router)
 
@@ -190,6 +192,8 @@ class ReplySend(BaseModel):
 
 @app.post("/api/query")
 def create_query(payload: QueryCreate, _user=Depends(user_from_claims)):
+    if not MANUAL_QUERY_ENABLED:
+        raise HTTPException(status_code=403, detail="Manual query submission is disabled.")
     # Save the query, classify it, route it, and return its updated database row.
     result = supabase.table("queries").insert(payload.model_dump()).execute()
     row = result.data[0]
